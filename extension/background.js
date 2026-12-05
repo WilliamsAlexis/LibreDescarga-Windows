@@ -11,7 +11,7 @@
  * -----------------------------------------------------------------------------
  */
 
-importScripts('common.js');
+importScripts('common.js', 'sniffer.js'); // sniffer.js: detector de medios por tráfico de red
 
 /**
  * Muestra una notificación del navegador.
@@ -132,6 +132,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       .then(() => sendResponse({ ok: true }))
       .catch((err) => sendResponse({ ok: false, error: err.message }));
     return true;
+  }
+  // El popup pide la lista de medios que el sniffer detectó en una pestaña.
+  if (message?.type === 'sniffed') {
+    sendResponse({ items: sniffList(message.tabId) });
+    return false;
   }
   return false;
 });

@@ -165,7 +165,49 @@ async function setupPageButton() {
   });
 }
 
+/**
+ * Pinta los medios que el sniffer (background) detectó en la pestaña activa.
+ * Flujo: popup --mensaje "sniffed"--> background --lista--> popup.
+ * @returns {Promise<void>}
+ */
+async function renderSniffed() {
+  const box = document.getElementById('sniffed');
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const { items = [] } = (await chrome.runtime.sendMessage({ type: 'sniffed', tabId: tab.id })) || {};
+  if (!items.length) return; // se queda el texto de ayuda
+  box.innerHTML = '';
+  for (const item of items) {
+    const li = document.createElement('li');
+    const info = document.createElement('div');
+    info.className = 'link-info';
+    const name = document.createElement('div');
+    name.className = 'link-name';
+    name.textContent = fileNameOf(item.url);
+    name.title = item.url;
+    const sub = document.createElement('div');
+    sub.className = 'muted small';
+    const mb = item.size ? `${(item.size / 1048576).toFixed(1)} MB · ` : '';
+    sub.textContent = `${mb}${item.type}`;
+    info.append(name, sub);
+
+    const button = document.createElement('button');
+    button.className = 'btn small';
+    button.textContent = 'Enviar';
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      // page=false: es un archivo directo, no una página que haya que analizar.
+      const res = await send(item.url, false);
+      button.textContent = res?.ok ? '✓ Enviado' : 'Error';
+      button.title = res?.error || '';
+      if (!res?.ok) button.disabled = false;
+    });
+    li.append(info, button);
+    box.appendChild(li);
+  }
+}
+
 // Arranque
+renderSniffed();
 setupPageButton();
 ldGetConfig().then((config) => (interceptEl.checked = config.intercept));
 renderStatus();
